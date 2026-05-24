@@ -1,11 +1,36 @@
+import base64
 import streamlit as st
 from dotenv import load_dotenv
 
 # Load ENV Variables
 load_dotenv()
 
+from services.youtube_service import (
+    YouTubeService
+)
+
+
+from services.vision_service import (
+    VisionService
+)
+
 # Import Provider Router
 from core.provider_router import get_provider
+from modules.rag_pipeline import RAGPipeline
+
+from services.whisper_service import (
+    WhisperService
+)
+
+
+from services.video_service import (
+    VideoService
+)
+
+from services.dalle_service import (
+    DALLEService
+)
+
 
 # Streamlit Page Config
 st.set_page_config(
@@ -106,19 +131,27 @@ max_tokens = st.sidebar.number_input(
 
 # Provider Instance
 provider_instance = get_provider(provider)
+rag_pipeline = RAGPipeline()
+vision_service = VisionService()
+whisper_service = WhisperService()
+dalle_service = DALLEService()
+video_service = VideoService()
+youtube_service = YouTubeService()
+
 
 # Tabs
-tab1, tab2, tab3, tab4, tab5 = st.tabs([
+tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
     "📝 Text → Text",
     "🖼️ Image → Text",
     "🎤 Audio → Text",
     "🎨 Text → Image",
-    "🎥 Video → Text"
+    "🎥 Video → Text",
+    "📚 PDF RAG"
 ])
 
-# =========================================================
-# TEXT → TEXT
-# =========================================================
+
+# TEXT → TEXT#
+
 
 with tab1:
 
@@ -162,34 +195,88 @@ with tab1:
 
                     st.error(f"Error: {str(e)}")
 
-# =========================================================
-# IMAGE → TEXT
-# =========================================================
+
+# IMAGE → TEXT#
+
 
 with tab2:
 
-    st.subheader("Image → Text")
+    st.subheader("🖼️ Image → Text")
 
     uploaded_image = st.file_uploader(
         "Upload Image",
         type=["png", "jpg", "jpeg"]
     )
 
+    image_prompt = st.text_area(
+        "Image Prompt",
+        placeholder="Describe this image..."
+    )
+
     if uploaded_image:
 
-        st.image(uploaded_image, width=300)
+        save_path = (
+            f"uploads/{uploaded_image.name}"
+        )
 
-        st.success("Image uploaded successfully")
+        with open(save_path, "wb") as f:
 
-        st.info("Image analysis module coming next")
+            f.write(
+                uploaded_image.getbuffer()
+            )
 
-# =========================================================
-# AUDIO → TEXT
-# =========================================================
+        st.image(
+            uploaded_image,
+            width=350
+        )
+
+        st.success(
+            "Image uploaded successfully"
+        )
+
+        if st.button(
+            "🔍 Analyze Image"
+        ):
+
+            with st.spinner(
+                "Analyzing image..."
+            ):
+
+                try:
+
+                    response = (
+                        vision_service.analyze_image(
+                            save_path,
+                            image_prompt
+                        )
+                    )
+
+                    st.markdown(
+                        "### Vision Response"
+                    )
+
+                    st.markdown(
+                        f"""
+                        <div class="response-box">
+                            {response}
+                        </div>
+                        """,
+                        unsafe_allow_html=True
+                    )
+
+                except Exception as e:
+
+                    st.error(
+                        f"Error: {str(e)}"
+                    )
+
+
+# AUDIO → TEXT#
+
 
 with tab3:
 
-    st.subheader("Audio → Text")
+    st.subheader("🎤 Audio → Text")
 
     uploaded_audio = st.file_uploader(
         "Upload Audio",
@@ -198,36 +285,182 @@ with tab3:
 
     if uploaded_audio:
 
+        save_path = (
+            f"uploads/{uploaded_audio.name}"
+        )
+
+        with open(save_path, "wb") as f:
+
+            f.write(
+                uploaded_audio.getbuffer()
+            )
+
         st.audio(uploaded_audio)
 
-        st.success("Audio uploaded successfully")
+        st.success(
+            "Audio uploaded successfully"
+        )
 
-        st.info("Whisper transcription module coming next")
+        if st.button(
+            "🎤 Transcribe Audio"
+        ):
 
-# =========================================================
-# TEXT → IMAGE
-# =========================================================
+            with st.spinner(
+                "Transcribing audio..."
+            ):
+
+                try:
+
+                    transcript = (
+                        whisper_service.transcribe(
+                            save_path
+                        )
+                    )
+
+                    st.markdown(
+                        "### Transcript"
+                    )
+
+                    st.markdown(
+                        f"""
+                        <div class="response-box">
+                            {transcript}
+                        </div>
+                        """,
+                        unsafe_allow_html=True
+                    )
+
+                except Exception as e:
+
+                    st.error(
+                        f"Error: {str(e)}"
+                    )
+
+
+# TEXT → IMAGE#
+
 
 with tab4:
 
-    st.subheader("Text → Image")
+    st.subheader("🎨 Text → Image")
 
     image_prompt = st.text_area(
         "Enter Image Prompt",
         placeholder="A futuristic AI city at night..."
     )
 
-    if st.button("🎨 Generate Image"):
+    if st.button(
+        "🎨 Generate Image"
+    ):
 
-        st.info("Image generation module coming next")
+        if not image_prompt.strip():
 
-# =========================================================
-# VIDEO → TEXT
-# =========================================================
+            st.warning(
+                "Please enter image prompt"
+            )
+
+        else:
+
+            with st.spinner(
+                "Generating image..."
+            ):
+
+                try:
+
+                    image_base64 = (
+                        dalle_service.generate_image(
+                            image_prompt
+                        )
+                    )
+
+                    image_bytes = (
+                        base64.b64decode(
+                            image_base64
+                        )
+                    )
+
+                    st.markdown(
+                        "### Generated Image"
+                    )
+
+                    st.image(
+                        image_bytes,
+                        use_container_width=True
+                    )
+
+                except Exception as e:
+
+                    st.error(
+                        f"Error: {str(e)}"
+                    )
+
+# VIDEO → TEXT#
+
 
 with tab5:
 
-    st.subheader("Video → Text")
+    st.subheader("🎥 Video → Text")
+
+
+    # YOUTUBE VIDEO#
+
+
+    youtube_url = st.text_input(
+        "Paste YouTube URL"
+    )
+
+    if st.button(
+        "⬇️ Download YouTube Video"
+    ):
+
+        if youtube_url.strip():
+
+            with st.spinner(
+                "Downloading video..."
+            ):
+
+                try:
+
+                    downloaded_path = (
+                        youtube_service.download_video(
+                            youtube_url
+                        )
+                    )
+
+                    st.success(
+                        "YouTube video downloaded."
+                    )
+
+                    transcript = (
+                        video_service.process_video(
+                            downloaded_path
+                        )
+                    )
+
+                    st.markdown(
+                        "### Video Transcript"
+                    )
+
+                    st.markdown(
+                        f"""
+                        <div class="response-box">
+                            {transcript}
+                        </div>
+                        """,
+                        unsafe_allow_html=True
+                    )
+
+                except Exception as e:
+
+                    st.error(
+                        f"Error: {str(e)}"
+                    )
+
+    st.divider()
+
+   
+    # LOCAL VIDEO UPLOAD#
+ 
 
     uploaded_video = st.file_uploader(
         "Upload Video",
@@ -236,8 +469,138 @@ with tab5:
 
     if uploaded_video:
 
+        save_path = (
+            f"uploads/{uploaded_video.name}"
+        )
+
+        with open(save_path, "wb") as f:
+
+            f.write(
+                uploaded_video.getbuffer()
+            )
+
         st.video(uploaded_video)
 
-        st.success("Video uploaded successfully")
+        st.success(
+            "Video uploaded successfully"
+        )
 
-        st.info("Video understanding module coming next")
+        if st.button(
+            "🎥 Analyze Uploaded Video"
+        ):
+
+            with st.spinner(
+                "Processing video..."
+            ):
+
+                try:
+
+                    transcript = (
+                        video_service.process_video(
+                            save_path
+                        )
+                    )
+
+                    st.markdown(
+                        "### Video Transcript"
+                    )
+
+                    st.markdown(
+                        f"""
+                        <div class="response-box">
+                            {transcript}
+                        </div>
+                        """,
+                        unsafe_allow_html=True
+                    )
+
+                except Exception as e:
+
+                    st.error(
+                        f"Error: {str(e)}"
+                    )
+
+
+# PDF RAG#
+
+
+with tab6:
+
+    st.subheader("📚 PDF RAG Assistant")
+
+    uploaded_pdf = st.file_uploader(
+        "Upload PDF",
+        type=["pdf"]
+    )
+
+    if uploaded_pdf:
+
+        save_path = (
+            f"uploads/{uploaded_pdf.name}"
+        )
+
+        with open(save_path, "wb") as f:
+
+            f.write(
+                uploaded_pdf.getbuffer()
+            )
+
+        st.success(
+            "PDF uploaded successfully"
+        )
+
+        with st.spinner(
+            "Processing PDF..."
+        ):
+
+            result = rag_pipeline.ingest_pdf(
+                save_path
+            )
+
+            st.success(result)
+
+    rag_query = st.text_area(
+        "Ask Questions From PDF",
+        placeholder="Summarize this document..."
+    )
+
+    if st.button(
+        "🔍 Generate RAG Answer"
+    ):
+
+        if not rag_query.strip():
+
+            st.warning(
+                "Please enter a question"
+            )
+
+        else:
+
+            with st.spinner(
+                "Generating answer..."
+            ):
+
+                try:
+
+                    answer = rag_pipeline.query(
+                        rag_query
+                    )
+
+                    st.markdown(
+                        "### RAG Response"
+                    )
+
+                    st.markdown(
+                        f"""
+                        <div class="response-box">
+                            {answer}
+                        </div>
+                        """,
+                        unsafe_allow_html=True
+                    )
+
+                except Exception as e:
+
+                    st.error(
+                        f"Error: {str(e)}"
+                    )

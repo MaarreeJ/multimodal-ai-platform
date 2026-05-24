@@ -1,0 +1,6 @@
+EMBEDDING_MODEL = "text-embedding-3-small"
+
+CHUNK_SIZE = 1000
+CHUNK_OVERLAP = 200
+
+TOP_K_RESULTS = 4
