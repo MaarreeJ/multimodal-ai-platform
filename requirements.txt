@@ -1,0 +1,15 @@
+streamlit
+openai
+anthropic
+google-generativeai
+groq
+requests
+python-dotenv
+Pillow
+moviepy
+opencv-python
+ffmpeg-python
+gtts
+transformers
+torch
+huggingface_hub
