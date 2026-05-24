@@ -3,12 +3,5 @@ __pycache__/
 .env
 temp/
 outputs/
-uploads/	
-
-
-
-
-
-
-
-
+uploads/
+.venv/
